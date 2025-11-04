@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Мои миниатюры</title>
+  <style>
+    :root{
+      --bg:#0b0f13; --card:#0f1620; --muted:#9aa5b1; --accent:#6EB7E7; --glass: rgba(255,255,255,0.03);
+      --glass-2: rgba(255,255,255,0.02); --danger:#ff6b6b; --radius:14px;
+      --gap:12px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,var(--bg),#061017);color:#e6eef3;-webkit-font-smoothing:antialiased}
+    .app{max-width:900px;margin:0 auto;padding:16px;padding-bottom:88px}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+    header h1{font-size:25px;margin:0;cursor:pointer;padding:4px 8px;border-radius:6px;transition:background .12s}
+    header h1:hover{background:var(--glass)}
+    header p{margin:0;color:var(--muted);font-size:13px}
+
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:var(--gap)}
+    .card{background:linear-gradient(120deg,var(--card),#2b335a);padding:14px;border-radius:var(--radius);min-height:86px;display:flex;flex-direction:column;justify-content:center;position:relative;cursor:pointer;transition:transform .12s ease, box-shadow .12s ease;box-shadow:0 6px 18px rgba(2,6,10,0.6)}
+    .card:active{transform:scale(.995)}
+    .title{font-weight:600;margin-bottom:6px;font-size:15px}
+    .link{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+    .pill{position:absolute;left:10px;top:10px;padding:6px 8px;border-radius:999px;font-size:12px;background:var(--glass);backdrop-filter:blur(6px);color:var(--muted)}
+
+    /* long-press menu */
+    .menu{position:absolute;right:8px;bottom:8px;display:flex;gap:8px;opacity:0;transform:translateY(6px);transition:all .12s;}
+    .menu.show{opacity:1;transform:translateY(0)}
+    .menu button{background:rgba(255,255,255,0.02);border:0;padding:6px;border-radius:8px;font-size:16px;color:var(--muted);min-width:40px}
+
+    .fab{position:fixed;right:18px;bottom:18px;background:linear-gradient(120deg,#2285ce,#1623da);color:#ddddff;border:0;border-radius:999px;padding:14px 18px;font-weight:700;box-shadow:0 12px 30px rgba(12,54,33,0.45);font-size:16px}
+
+    /* modal */
+    .modal-back{position:fixed;inset:0;background:linear-gradient(180deg,rgba(2,6,8,0.6),rgba(2,6,8,0.75));display:flex;align-items:center;justify-content:center;padding:20px;}
+    .modal{width:100%;max-width:520px;background:linear-gradient(180deg,#071017,#0c141a);border-radius:16px;padding:16px;border:1px solid rgba(255,255,255,0.03)}
+    .modal h2{margin:0 0 12px 0}
+    .row{display:flex;gap:8px;margin-bottom:10px}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    input[type=text], input[type=url], input[type=color]{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:var(--glass-2);color:inherit}
+    .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+    button.primary{background:var(--accent);border:0;padding:10px 12px;border-radius:10px;font-weight:600}
+    button.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:9px 12px;border-radius:10px;color:var(--muted)}
+
+    footer{color:var(--muted);font-size:13px;text-align:center;margin-top:14px}
+
+    @media (max-width:420px){.card{min-height:92px;padding:12px}.title{font-size:14px}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1 id="appTitle">Мои миниатюры</h1>
+        <p>...</p>
+        <p>Просто нажмите на карточку </p><p>Удерживай для изменения, удаления, перемещения</p>
+      </div>
+    </header>
+
+    <main>
+      <div id="grid" class="grid" aria-live="polite"></div>
+    </main>
+
+    <button id="addBtn" class="fab">Добавить</button>
+
+    <footer>Изменения сохраняются</footer>
+  </div>
+
+  <!-- modal (add / edit) -->
+  <template id="modalTpl">
+    <div class="modal-back" id="modalBack">
+      <div class="modal" role="dialog" aria-modal="true">
+        <h2 id="modalTitle">Добавить миниатюру</h2>
+        <div>
+          <label>Название</label>
+          <input id="nameInput" type="text" placeholder="Кубики" />
+        </div>
+        <div>
+          <label>Ссылка (URL)</label>
+          <input id="urlInput" type="url" placeholder="https://example.com" />
+        </div>
+        <div>
+          <label>Цвет (для карточки)</label>
+          <input id="colorInput" type="color" value="#2b6cb0" />
+        </div>
+        <div class="actions">
+          <button class="ghost" id="cancelBtn">Отмена</button>
+          <button class="primary" id="saveBtn">Сохранить</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- modal for title editing -->
+  <template id="titleModalTpl">
+    <div class="modal-back" id="titleModalBack">
+      <div class="modal" role="dialog" aria-modal="true">
+        <h2>Изменить название приложения</h2>
+        <div>
+          <label>Название</label>
+          <input id="titleInput" type="text" placeholder="Мои миниатюры" />
+        </div>
+        <div class="actions">
+          <button class="ghost" id="titleCancelBtn">Отмена</button>
+          <button class="primary" id="titleSaveBtn">Сохранить</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <script>
+    const STORAGE_KEY = 'empty_miniatures_v1';
+    const TITLE_STORAGE_KEY = 'empty_title_v2';
+    const grid = document.getElementById('grid');
+    const addBtn = document.getElementById('addBtn');
+    const appTitle = document.getElementById('appTitle');
+
+    // Load default empty items
+    const defaultItems = [];
+
+    function load(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return defaultItems.slice();
+        const parsed = JSON.parse(raw);
+        if(!Array.isArray(parsed)) return defaultItems.slice();
+        return parsed;
+      }catch(e){console.warn(e);return defaultItems.slice();}
+    }
+
+    function save(items){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    }
+
+    function loadTitle(){
+      const savedTitle = localStorage.getItem(TITLE_STORAGE_KEY);
+      return savedTitle || 'Мои миниатюры';
+    }
+
+    function saveTitle(title){
+      localStorage.setItem(TITLE_STORAGE_KEY, title);
+      document.title = title;
+    }
+
+    let items = load();
+
+    // Set initial title
+    appTitle.textContent = loadTitle();
+    document.title = loadTitle();
+
+    // Add title editing
+    appTitle.addEventListener('click', () => {
+      const tpl = document.getElementById('titleModalTpl');
+      const node = tpl.content.cloneNode(true);
+      document.body.appendChild(node);
+      const back = document.getElementById('titleModalBack');
+      const titleInput = back.querySelector('#titleInput');
+      const cancelBtn = back.querySelector('#titleCancelBtn');
+      const saveBtn = back.querySelector('#titleSaveBtn');
+
+      titleInput.value = appTitle.textContent;
+
+      cancelBtn.addEventListener('click', ()=>{ back.remove(); });
+      back.addEventListener('click', (e)=>{ if(e.target===back) back.remove(); });
+
+      saveBtn.addEventListener('click', ()=>{
+        const newTitle = titleInput.value.trim();
+        if(!newTitle){ alert('Введите название'); return; }
+        appTitle.textContent = newTitle;
+        saveTitle(newTitle);
+        back.remove();
+      });
+    });
+
+    // render grid
+    function render() {
+      grid.innerHTML = '';
+      items.forEach((it, idx) => {
+        const el = document.createElement('div');
+        el.className = 'card';
+        el.style.borderLeft = `4px solid ${it.color || '#2b6cb0'}`;
+        el.innerHTML = `
+          <div class="title">${escapeHtml(it.title)}</div>
+          <div class="menu" aria-hidden="true">
+            <button class="editBtn" title="Редактировать">✏️</button>
+            <button class="delBtn" title="Удалить">🗑️</button>
+          </div>
+        `;
+
+        // drag & drop
+        el.draggable = true;
+
+        el.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/plain', idx);
+          el.classList.add('dragging');
+        });
+        el.addEventListener('dragend', () => el.classList.remove('dragging'));
+
+        el.addEventListener('dragover', (e) => e.preventDefault());
+        el.addEventListener('drop', (e) => {
+          e.preventDefault();
+          const fromIdx = parseInt(e.dataTransfer.getData('text/plain'));
+          const toIdx = idx;
+          if (fromIdx === toIdx) return;
+
+          const [moved] = items.splice(fromIdx, 1);
+          items.splice(toIdx, 0, moved);
+          save(items);
+          render();
+        });
+
+        // click opens
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('.menu')) return;
+          window.open(it.url, '_blank');
+        });
+
+        // long-press handling
+        let pressTimer = null;
+        let moved = false;
+        const menu = el.querySelector('.menu');
+        const startPress = (ev) => {
+          moved = false;
+          pressTimer = setTimeout(() => {
+            menu.classList.add('show');
+            menu.setAttribute('aria-hidden', 'false');
+
+            // активируем кнопки только теперь
+            const editBtn = menu.querySelector('.editBtn');
+            const delBtn = menu.querySelector('.delBtn');
+            editBtn.onclick = (ev) => {
+              ev.stopPropagation();
+              openModal('edit', idx);
+            };
+            delBtn.onclick = (ev) => {
+              ev.stopPropagation();
+              if (confirm('Удалить эту миниатюру?')) {
+                items.splice(idx, 1);
+                save(items);
+                render();
+              }
+            };
+          }, 600);
+        };
+        const cancelPress = () => {
+          if (pressTimer) clearTimeout(pressTimer);
+        };
+
+        el.addEventListener('touchstart', startPress, { passive: true });
+        el.addEventListener('touchmove', () => { moved = true; cancelPress(); });
+        el.addEventListener('touchend', () => { if (!moved) cancelPress(); });
+        el.addEventListener('mousedown', startPress);
+        el.addEventListener('mouseup', cancelPress);
+        el.addEventListener('mouseleave', cancelPress);
+
+        grid.appendChild(el);
+      });
+    }
+
+    function escapeHtml(s){ return String(s).replace(/[&<>\"]/g, (c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','\\':'\\\\','"':'&quot;'}[c])); }
+
+    // Modal logic
+    function openModal(mode='add', index=null){
+      const tpl = document.getElementById('modalTpl');
+      const node = tpl.content.cloneNode(true);
+      document.body.appendChild(node);
+      const back = document.getElementById('modalBack');
+      const modalTitle = back.querySelector('#modalTitle');
+      const nameInput = back.querySelector('#nameInput');
+      const urlInput = back.querySelector('#urlInput');
+      const colorInput = back.querySelector('#colorInput');
+      const saveBtn = back.querySelector('#saveBtn');
+      const cancelBtn = back.querySelector('#cancelBtn');
+
+      if(mode==='edit' && index!=null){
+        modalTitle.textContent = 'Редактировать миниатюру';
+        const it = items[index];
+        nameInput.value = it.title || '';
+        urlInput.value = it.url || '';
+        colorInput.value = it.color || '#2b6cb0';
+      }
+
+      cancelBtn.addEventListener('click', ()=>{ back.remove(); });
+      back.addEventListener('click', (e)=>{ if(e.target===back) back.remove(); });
+
+      saveBtn.addEventListener('click', ()=>{
+        const name = nameInput.value.trim();
+        const url = urlInput.value.trim();
+        const color = colorInput.value || '#2b6cb0';
+        if(!name){ alert('Введите название'); return; }
+        if(!isValidUrl(url)){ alert('Введите корректный URL (начинается с http/https)'); return; }
+        if(mode==='add'){
+          items.push({title:name,url:url,color:color});
+        }else if(mode==='edit'){
+          items[index] = {title:name,url:url,color:color};
+        }
+        save(items);
+        render();
+        back.remove();
+      });
+    }
+
+    function isValidUrl(s){ try{ const u = new URL(s); return u.protocol === 'http:' || u.protocol === 'https:'; }catch(e){return false;} }
+
+    addBtn.addEventListener('click', ()=>openModal('add'));
+
+    // initial render
+    render();
+
+    // expose a tiny export/import in console for power users
+    window.Miniatures = {
+      export: ()=>JSON.stringify(items,null,2),
+      import: (json)=>{ try{ const arr = JSON.parse(json); if(Array.isArray(arr)){ items = arr; save(items); render(); return true } }catch(e){ } return false }
+    };
+
+    // accessibility: keyboard-ish support — press 'n' to add
+    window.addEventListener('keydown', (e)=>{ if(e.key==='n') openModal('add'); });
+  </script>
+</body>
+</html>
